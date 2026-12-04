@@ -1,4 +1,3 @@
-
 #include <assert.h>
 #include <sys/mman.h>
 
@@ -171,7 +170,7 @@ TCB* spawn_thread(PCB* pcb, void (*func)())
 	tcb->wakeup_time = NO_TIMEOUT;
 	rlnode_init(&tcb->sched_node, tcb); /* Intrusive list node */
 
-	tcb->its = QUANTUM;
+	tcb->rts = QUANTUM;
 	tcb->prioritySCHED = QUEUES-1;//kathe neo nhma mpainei sthn pio pshlh oura
 	tcb->last_cause = SCHED_IDLE;
 	tcb->curr_cause = SCHED_IDLE;
@@ -478,13 +477,13 @@ void yield(enum SCHED_CAUSE cause)
 		case SCHED_IO://thread has finished its task before the end of the quantum   
 
 			if(current->prioritySCHED < QUEUES-1)
-				current->prioritySCHED=QUEUES++;//anebainei mia oura
+				current->prioritySCHED++;//anebainei mia oura
 		break;
 
 		case SCHED_QUANTUM://thread use a quantum and hasn't finish it's task
 
 			if(current->prioritySCHED > 0)
-				current->prioritySCHED-1;
+				current->prioritySCHED--;
 			
 		break;	
      //a thread wants to access a resource and tries to get the mutex,but it's locked by a thread with lower priority
