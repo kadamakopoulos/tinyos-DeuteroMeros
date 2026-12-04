@@ -417,5 +417,3 @@ int procinfo_close(void* picb_t)
   free(picb);   //apeleu8erwsh mnhmhs
   return 0;
 }
-}
-
