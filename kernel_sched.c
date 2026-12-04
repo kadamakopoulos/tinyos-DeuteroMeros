@@ -172,7 +172,7 @@ TCB* spawn_thread(PCB* pcb, void (*func)())
 	rlnode_init(&tcb->sched_node, tcb); /* Intrusive list node */
 
 	tcb->its = QUANTUM;
-	tcb->rts = QUANTUM;
+	tcb->prioritySCHED = QUEUES-1;//kathe neo nhma mpainei sthn pio pshlh oura
 	tcb->last_cause = SCHED_IDLE;
 	tcb->curr_cause = SCHED_IDLE;
 
@@ -273,8 +273,8 @@ static void sched_register_timeout(TCB* tcb, TimerDuration timeout)
 static void sched_queue_add(TCB* tcb)
 {
 	/* Insert at the end of the scheduling list */
-	rlist_push_back(&SCHED, &tcb->sched_node);
-
+	rlist_push_back(&SCHED[tcb->prioritySCHED], &tcb->sched_node);  //sthn oura ths proteraiothtas tou
+	
 	/* Restart possibly halted cores */
 	cpu_core_restart_one();
 }
@@ -333,7 +333,7 @@ static TCB* sched_queue_select(TCB* current)
 {
 	int nextPriority = QUEUES-1;
 
-	   for (int i = nextPriority-1; i >= 0; i--) 
+	   for (int i = QUEUES-1; i >= 0; i--)//ksekiname apo thn pio pshlh oura
 	   {
 	   	 if (!is_rlist_empty(&SCHED[i]))
 	   	 {
@@ -343,7 +343,7 @@ static TCB* sched_queue_select(TCB* current)
 	   }
 
 	/* Get the head of the SCHED list */
-	rlnode* sel = rlist_pop_front(&SCHED);
+rlnode* sel = rlist_pop_front(&SCHED[nextPriority]);//pairnoume to prwto nhma ths ouras pou brhkame
 
 	TCB* next_thread = sel->tcb; /* When the list is empty, this is NULL */
 
@@ -478,7 +478,7 @@ void yield(enum SCHED_CAUSE cause)
 		case SCHED_IO://thread has finished its task before the end of the quantum   
 
 			if(current->prioritySCHED < QUEUES-1)
-				current->prioritySCHED=QUEUES+1;
+				current->prioritySCHED=QUEUES++;//anebainei mia oura
 		break;
 
 		case SCHED_QUANTUM://thread use a quantum and hasn't finish it's task
@@ -493,7 +493,7 @@ void yield(enum SCHED_CAUSE cause)
 			if(current->prioritySCHED > 0) {
 		
 					if (current->curr_cause == current->last_cause && current->curr_cause == SCHED_MUTEX)
-					current->prioritySCHED-1;
+					current->prioritySCHED--;//katebainei mia oura
 			}
 
 		break;
@@ -590,7 +590,7 @@ static void idle_thread()
 void initialize_scheduler()
 {
 
-	for (int i = QUEUES-1; i >= 0; i++)
+	for (int i = QUEUES-1; i >= 0; i--)//arxikopoihsh olwn twn ourwn
 	{
 		rlnode_init(&SCHED[i], NULL); 
 	}
