@@ -1,6 +1,7 @@
 
 #include "tinyos.h"
 #include "kernel_sched.h"
+#include "kernel_streams.h"
 #include "kernel_proc.h"
 #include "kernel_threads.h"
 #include "kernel_cc.h"
@@ -166,7 +167,7 @@ void sys_ThreadExit(int exitval)
       while(!is_rlist_empty(& curproc ->children_list)){
         rlnode* child = rlist_pop_front(& curproc->children_list);
         child->pcb->parent = initpcb;
-        rlist_push_back(&CURPROC->child_exit, &ptcb->exit_node);
+         rlist_push_front(& initpcb->children_list, child);//to paidi mpainei sth lista paidiwn ths init
       }
 
 
