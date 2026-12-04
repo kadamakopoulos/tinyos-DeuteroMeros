@@ -92,7 +92,7 @@ int pipe_write(void* pipecb_t, const char* buf, unsigned int n)
     pipe_cb* pcb = (pipe_cb*)pipecb_t;
 
     //an to write akro exei kleisei h to read akro kai den yparxoun dedomena
-    if (pcb->w == NULL || (pcb->r == NULL && pipe_size(pcb) == 0))
+    if (pcb->w == NULL || pcb->r == NULL)
         return -1;
 
     int written = 0;
