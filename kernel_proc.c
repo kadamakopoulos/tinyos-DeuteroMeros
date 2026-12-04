@@ -343,7 +343,7 @@ static file_ops procinfo_file_ops = {
   .Read  = procinfo_read,
   .Write = NULL,            //den epitrepetai grafimo
   .Close = procinfo_close
-};*/
+};
 
 Fid_t sys_OpenInfo()
 {
