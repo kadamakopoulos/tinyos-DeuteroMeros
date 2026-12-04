@@ -192,8 +192,9 @@ Pid_t sys_Exec(Task call, int argl, void* args)
       rlist_push_back(&newproc-> ptcb_list, & ptcb->ptcb_list_node);  
       newproc->thread_count++;
 
-      newproc->main_thread = ptcb->tcb;//to nhma auto einai to main thread ths diergasias
+      ptcb->tcb = spawn_thread(newproc, start_main_thread);//dhmiourgia tou main thread
       ptcb->tcb->ptcb=ptcb;
+      newproc->main_thread = ptcb->tcb;//to nhma auto einai to main thread ths diergasias
 
     wakeup(ptcb->tcb);
     }
