@@ -16,14 +16,14 @@ int pipe_writer_close(void* _pipecb);
 static const file_ops pipe_reader_ops = {
     .Open  = NULL,
     .Read  = pipe_read,
-    .Write = NULL,         //adeiazei – den epitrepetai grafimo sto read akro
+    .Write = NULL,         //NULL – den epitrepetai grafimo sto read akro
     .Close = pipe_reader_close
 };
 
 // file_ops gia to write akro tou pipe 
 static const file_ops pipe_writer_ops = {
     .Open  = NULL,
-    .Read  = NULL,         //adeiazei – den epitrepetai diavasma sto write akro
+    .Read  = NULL,         //NULL – den epitrepetai diavasma sto write akro
     .Write = pipe_write,
     .Close = pipe_writer_close
 };
