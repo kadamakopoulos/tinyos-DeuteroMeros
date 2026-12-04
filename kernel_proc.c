@@ -329,6 +329,94 @@ void sys_Exit(int exitval)
 
 Fid_t sys_OpenInfo()
 {
-  return NOFILE;
+  //domh pou krataei thn katastash enos info stream
+typedef struct procinfo_control_block {
+  int cursor;       //se poia 8esh tou pinaka PT eimaste
+  procinfo info;    //to procinfo pou gemizoume kai epistrefoume
+} procinfo_cb;
+
+int procinfo_read(void* picb_t, char* buf, unsigned int size);
+int procinfo_close(void* picb_t);
+
+//file_ops tou info stream (mono diavasma)
+static file_ops procinfo_file_ops = {
+  .Open  = NULL,
+  .Read  = procinfo_read,
+  .Write = NULL,            //den epitrepetai grafimo
+  .Close = procinfo_close
+};
+
+Fid_t sys_OpenInfo()
+{
+  Fid_t fid;
+  FCB* fcb;
+
+  //desmeush enos FID kai enos FCB
+  if (!FCB_reserve(1, &fid, &fcb))
+    return NOFILE;
+
+  //desmeush tou procinfo_cb kai arxikopoihsh tou cursor
+  procinfo_cb* picb = (procinfo_cb*)xmalloc(sizeof(procinfo_cb));
+  picb->cursor = 0;
+
+  //syndesh tou FCB me to info stream
+  fcb->streamobj = picb;
+  fcb->streamfunc = &procinfo_file_ops;
+
+  return fid;
+}
+
+//kathe Read epistrefei ena procinfo gia thn epomenh diergasia pou den einai FREE
+int procinfo_read(void* picb_t, char* buf, unsigned int size)
+{
+  procinfo_cb* picb = (procinfo_cb*)picb_t;
+  if (picb == NULL || buf == NULL)
+    return -1;
+
+  //prospername ta eleu8era PCB
+  while (picb->cursor < MAX_PROC && PT[picb->cursor].pstate == FREE)
+    picb->cursor++;
+
+  //an teleiwse o pinakas, epistrefoume 0 (telos dedomenwn)
+  if (picb->cursor >= MAX_PROC)
+    return 0;
+
+  PCB* pcb = &PT[picb->cursor];
+
+  //gemisma tou procinfo
+  picb->info.pid = get_pid(pcb);
+  picb->info.ppid = get_pid(pcb->parent);   //NOPROC an den exei gonea
+  picb->info.alive = (pcb->pstate == ALIVE);
+  picb->info.thread_count = pcb->thread_count;
+  picb->info.main_task = pcb->main_task;
+  picb->info.argl = pcb->argl;
+
+  //antigrafh mexri PROCINFO_MAX_ARGS_SIZE bytes apo ta args
+  //sta zombie ta args exoun hdh ginei free kai einai NULL
+  int len = (pcb->argl < PROCINFO_MAX_ARGS_SIZE) ? pcb->argl : PROCINFO_MAX_ARGS_SIZE;
+  if (pcb->args != NULL && len > 0)
+    memcpy(picb->info.args, pcb->args, len);
+  else
+    len = 0;
+  if (len < PROCINFO_MAX_ARGS_SIZE)
+    memset(picb->info.args + len, 0, PROCINFO_MAX_ARGS_SIZE - len);
+
+  picb->cursor++;   //thn epomenh fora sunexizoume apo thn epomenh 8esh
+
+  //antigrafh sto buf tou xrhsth
+  unsigned int n = (size < sizeof(procinfo)) ? size : sizeof(procinfo);
+  memcpy(buf, &picb->info, n);
+  return n;
+}
+
+//kleisimo tou info stream
+int procinfo_close(void* picb_t)
+{
+  procinfo_cb* picb = (procinfo_cb*)picb_t;
+  if (picb == NULL)
+    return -1;
+  free(picb);   //apeleu8erwsh mnhmhs
+  return 0;
+}
 }
 
