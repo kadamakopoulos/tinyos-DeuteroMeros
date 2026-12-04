@@ -170,6 +170,7 @@ TCB* spawn_thread(PCB* pcb, void (*func)())
 	tcb->wakeup_time = NO_TIMEOUT;
 	rlnode_init(&tcb->sched_node, tcb); /* Intrusive list node */
 
+	tcb->its = QUANTUM;
 	tcb->rts = QUANTUM;
 	tcb->prioritySCHED = QUEUES-1;//kathe neo nhma mpainei sthn pio pshlh oura
 	tcb->last_cause = SCHED_IDLE;
