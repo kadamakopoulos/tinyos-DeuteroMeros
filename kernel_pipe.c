@@ -16,14 +16,14 @@ int pipe_writer_close(void* _pipecb);
 static const file_ops pipe_reader_ops = {
     .Open  = NULL,
     .Read  = pipe_read,
-    .Write = (void*)-1,         //adeiazei – den epitrepetai grafimo sto read akro
+    .Write = NULL,         //adeiazei – den epitrepetai grafimo sto read akro
     .Close = pipe_reader_close
 };
 
 // file_ops gia to write akro tou pipe 
 static const file_ops pipe_writer_ops = {
     .Open  = NULL,
-    .Read  = (void*)-1,         //adeiazei – den epitrepetai diavasma sto write akro
+    .Read  = NULL,         //adeiazei – den epitrepetai diavasma sto write akro
     .Write = pipe_write,
     .Close = pipe_writer_close
 };
@@ -33,6 +33,18 @@ static size_t pipe_size(pipe_cb* pcb)
 {
     //kyklikos ypologismos: (write - read + mege8os) % mege8os
     return (pcb->w_pos - pcb->r_pos + PIPE_BUFFER_SIZE) % PIPE_BUFFER_SIZE;
+}
+
+pipe_cb* pipe_init(FCB* reader_fcb, FCB* writer_fcb)
+{
+    pipe_cb* pcb = (pipe_cb*)xmalloc(sizeof(pipe_cb));
+    pcb->r = reader_fcb;          //FCB tou reader
+    pcb->w = writer_fcb;          //FCB tou writer
+    pcb->r_pos = 0;
+    pcb->w_pos = 0;
+    pcb->has_data = COND_INIT;
+    pcb->has_space = COND_INIT;
+    return pcb;
 }
 
 //sys_Pipe – dhmiourgei neo pipe kai epistrefei ta dyo FID 
