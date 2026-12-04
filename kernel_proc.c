@@ -192,7 +192,7 @@ Pid_t sys_Exec(Task call, int argl, void* args)
       rlist_push_back(&newproc-> ptcb_list, & ptcb->ptcb_list_node);  
       newproc->thread_count++;
 
-      ptcb->tcb = spawn_thread(newproc, start_main_thread);
+      newproc->main_thread = ptcb->tcb;//to nhma auto einai to main thread ths diergasias
       ptcb->tcb->ptcb=ptcb;
 
     wakeup(ptcb->tcb);
@@ -325,9 +325,7 @@ void sys_Exit(int exitval)
     sys_ThreadExit(exitval);
 }
 
-
-
-Fid_t sys_OpenInfo()
+/*Fid_t sys_OpenInfo()
 {
   //domh pou krataei thn katastash enos info stream
 typedef struct procinfo_control_block {
@@ -344,7 +342,7 @@ static file_ops procinfo_file_ops = {
   .Read  = procinfo_read,
   .Write = NULL,            //den epitrepetai grafimo
   .Close = procinfo_close
-};
+};*/
 
 Fid_t sys_OpenInfo()
 {
