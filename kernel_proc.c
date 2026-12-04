@@ -327,7 +327,7 @@ void sys_Exit(int exitval)
 }
 
 /*Fid_t sys_OpenInfo()
-{
+{*/
   //domh pou krataei thn katastash enos info stream
 typedef struct procinfo_control_block {
   int cursor;       //se poia 8esh tou pinaka PT eimaste
