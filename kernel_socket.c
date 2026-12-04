@@ -3,6 +3,9 @@
 #include "kernel_cc.h"      
 #include "kernel_pipe.h"    
 
+//pinakas me tous listeners: se poio socket antistoixei ka8e 8yra
+socket_cb* PORT_MAP[MAX_PORT + 1] = {NULL};
+
 //forward declarations – gia na vlepei o compiler tis synartiseis prin tin socket_file_ops
 int socket_read(void* socketcb_t, char* buf, unsigned int n);
 int socket_write(void* socketcb_t, const char* buf, unsigned int n);
@@ -49,6 +52,12 @@ int socket_close(void* socketcb_t)
     if (socket == NULL)
         return -1;
 
+    //an einai listener, apodesmeuoume amesws th 8yra kai ksypname to Accept
+    if (socket->type == SOCKET_LISTENER && PORT_MAP[socket->port] == socket) {
+        PORT_MAP[socket->port] = NULL;
+        kernel_broadcast(&socket->listener_s->req_available);
+    }
+
     socket->refcount--;  //meiwsh tou reference counter
 
     //an yparxoun akoma anafores, apla epistrefoume 0
@@ -58,10 +67,6 @@ int socket_close(void* socketcb_t)
     //analoga me ton typo tou socket kanoume cleanup
     switch (socket->type) {
         case SOCKET_LISTENER:
-            //apodesmeush ths thyras apo ton pinaka
-            PORT_MAP[socket->port] = NULL;
-            //ksypnoume osa threads perimenoun sto Accept
-            kernel_broadcast(&socket->listener_s->req_available);
             //apeleytherwsh mnhmhs tou listener struct
             free(socket->listener_s);
             break;
@@ -74,7 +79,6 @@ int socket_close(void* socketcb_t)
                 pipe_writer_close(socket->peer_s->write_pipe);
             //an yparxei peer, meiwsh tou refcount kai spasimo tou kyklou
             if (socket->peer_s->peer) {
-                socket->peer_s->peer->refcount--;
                 socket->peer_s->peer->peer_s->peer = NULL;
             }
             //apeleytherwsh tou peer struct
@@ -127,7 +131,7 @@ Fid_t sys_Socket(port_t port)
     }
 
     //syndesh tou FCB me to socket
-    fcb->streamfunc = &socket_file_ops;
+    fcb->streamfunc = (file_ops*)&socket_file_ops;   //cast gia na fygei to const
     fcb->streamobj = socket;
 
     return fid;
@@ -180,25 +184,15 @@ Fid_t sys_Accept(Fid_t lsock)
 
     listener->refcount++;  //auksish anaforas gia to Accept
 
-    //perimenoume na er8ei kapoio connection request
-    while (is_rlist_empty(&listener->listener_s->queue)) {
+    //perimenoume na er8ei kapoio request h na kleisei o listener
+    while (is_rlist_empty(&listener->listener_s->queue) && PORT_MAP[listener->port] == listener)
         kernel_wait(&listener->listener_s->req_available, SCHED_USER);
-        //an to socket kleisei en tw metaksy
-        if (listener->refcount <= 1) {
-            listener->refcount--;
-            return NOFILE;
-        }
+
+    //an o listener ekleise en tw metaksy
+    if (PORT_MAP[listener->port] != listener) {
+        socket_close(listener);   //meiwnei to refcount kai kanei free an htan h teleytaia anafora
+        return NOFILE;
     }
-
-    //pairnoume to prwto request apo thn oura
-    rlnode* req_node = rlist_pop_front(&listener->listener_s->queue);
-    //to payload tou node einai to connection_request
-    connection_request* request = (connection_request*) req_node;
-
-    socket_cb* client = request->peer;
-
-    request->admitted = 1;
-    kernel_signal(&request->connected_cv);  //ksypnoume to Connect
 
     //dhmiourgoume neo socket gia ton server
     Fid_t server_fid = sys_Socket(listener->port);
@@ -207,18 +201,18 @@ Fid_t sys_Accept(Fid_t lsock)
         return NOFILE;
     }
 
+    //pairnoume to prwto request apo thn oura
+    rlnode* req_node = rlist_pop_front(&listener->listener_s->queue);
+    connection_request* request = req_node->obj;   //to payload tou node
+    socket_cb* client = request->peer;
     socket_cb* server = get_fcb(server_fid)->streamobj;
 
-    //dhmiourgia twn dyo pipes gia thn epikoinwnia
-    pipe_cb* write_to_client = pipe_init(server->fcb, client->fcb);  //server grafei -> client diavazei
-    pipe_cb* write_to_server = pipe_init(client->fcb, server->fcb);  //client grafei -> server diavazei
-
-    if (write_to_client == NULL || write_to_server == NULL) {
-        listener->refcount--;
-        return NOFILE;
-    }
+    //dhmiourgia twn dyo pipes: pipe_init(reader, writer)
+    pipe_cb* write_to_client = pipe_init(client->fcb, server->fcb);  //server grafei -> client diavazei
+    pipe_cb* write_to_server = pipe_init(server->fcb, client->fcb);  //client grafei -> server diavazei
 
     //ry8mish tou server peer
+    free(server->unbound_s);
     server->peer_s = (peer_socket*)xmalloc(sizeof(peer_socket));
     server->peer_s->peer = client;
     server->peer_s->read_pipe = write_to_server;
@@ -226,14 +220,16 @@ Fid_t sys_Accept(Fid_t lsock)
     server->type = SOCKET_PEER;
 
     //ry8mish tou client peer
+    free(client->unbound_s);
     client->peer_s = (peer_socket*)xmalloc(sizeof(peer_socket));
     client->peer_s->peer = server;
     client->peer_s->read_pipe = write_to_client;
     client->peer_s->write_pipe = write_to_server;
     client->type = SOCKET_PEER;
 
-    //apeleytherwsh tou request
-    free(request);
+    //MONO afou ola einai etoima, ksypname to Connect (to Connect kanei free to request)
+    request->admitted = 1;
+    kernel_signal(&request->connected_cv);
 
     listener->refcount--;
     return server_fid;
@@ -242,7 +238,7 @@ Fid_t sys_Accept(Fid_t lsock)
 int sys_Connect(Fid_t sock, port_t port, timeout_t timeout)
 {
     FCB* fcb = get_fcb(sock);
-    if (fcb == NULL || fcb->streamfunc != &socket_file_ops || port == NOPORT)
+    if (fcb == NULL || fcb->streamfunc != &socket_file_ops || port <= NOPORT || port > MAX_PORT)   //elegxos oriwn ths 8yras
         return -1;
 
     socket_cb* socket = (socket_cb*)fcb->streamobj;
@@ -272,9 +268,10 @@ int sys_Connect(Fid_t sock, port_t port, timeout_t timeout)
     kernel_broadcast(&listener->listener_s->req_available);  //ksypnoume to Accept
 
     //perimenoume na ginei accept (me timeout)
-    int success = kernel_timedwait(&cr->connected_cv, SCHED_PIPE, timeout);
+    kernel_timedwait(&cr->connected_cv, SCHED_PIPE, timeout);
 
-    if (!success || cr->admitted == 0) {
+    //an den egine admitted (timeout), apotyxia
+    if (cr->admitted == 0) {
         //an apotyxei h den ginei accept, afairoume to request
         rlist_remove(&cr->queue_node);
         free(cr);
@@ -302,16 +299,20 @@ int sys_ShutDown(Fid_t sock, shutdown_mode how)
         case SHUTDOWN_READ:
             if (socket->peer_s->read_pipe)
                 pipe_reader_close(socket->peer_s->read_pipe);
+            socket->peer_s->read_pipe = NULL;    //gia na mhn ksanakleisei sto Close
             break;
         case SHUTDOWN_WRITE:
             if (socket->peer_s->write_pipe)
                 pipe_writer_close(socket->peer_s->write_pipe);
+            socket->peer_s->write_pipe = NULL;   //gia na mhn ksanakleisei sto Close
             break;
         case SHUTDOWN_BOTH:
             if (socket->peer_s->read_pipe)
                 pipe_reader_close(socket->peer_s->read_pipe);
             if (socket->peer_s->write_pipe)
                 pipe_writer_close(socket->peer_s->write_pipe);
+            socket->peer_s->read_pipe = NULL;    //gia na mhn ksanakleisoun sto Close
+            socket->peer_s->write_pipe = NULL;
             break;
         default:
             return -1;
