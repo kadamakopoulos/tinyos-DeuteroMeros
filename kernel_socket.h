@@ -20,8 +20,7 @@ typedef struct peer_socket peer_socket;
 typedef struct connection_request connection_request;
 
 //unbound socket
-struct unbound_socket {
-    //Στον κώδικα σου χρησιμοποιείς μόνο το struct για να δεσμεύσεις μνήμη.
+struct unbound_socket {//Στον κώδικα σου χρησιμοποιείς μόνο το struct για να δεσμεύσεις μνήμη.
     //Αν δεν βάζεις κάποιο πεδίο μέσα, μπορεί να μείνει άδειο.
     char dummy;  //gia na mh einai adeio to struct (proairetiko)
 };
