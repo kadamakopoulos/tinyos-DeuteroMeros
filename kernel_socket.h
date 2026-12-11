@@ -48,7 +48,7 @@ struct connection_request {
 
 //kyrio socket control block
 struct socket_cb {
-    uint refcount;          //reference counter
+    uint refcount;          //posoi xrhsimopoioun to socket(to FID+osa Accept/Connect perimenoun)
     FCB* fcb;               //to FCB tou FID
     socket_type type;       //UNBOUND / LISTENER / PEER
     port_t port;            //h 8yra
