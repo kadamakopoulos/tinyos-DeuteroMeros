@@ -61,7 +61,7 @@ int socket_close(void* socketcb_t)
     socket->refcount--;  //meiwsh tou reference counter
 
     //an yparxoun akoma anafores, apla epistrefoume 0
-    if (socket->refcount > 0)
+    if (socket->refcount > 0)//an to xrhsimopoiei akoma kapoios, den to kanoume free
         return 0;
 
     //analoga me ton typo tou socket kanoume cleanup
@@ -77,7 +77,7 @@ int socket_close(void* socketcb_t)
                 pipe_reader_close(socket->peer_s->read_pipe);
             if (socket->peer_s->write_pipe)
                 pipe_writer_close(socket->peer_s->write_pipe);
-            //an yparxei peer, meiwsh tou refcount kai spasimo tou kyklou
+            //an yparxei peer,spasimo tou kyklou (o peer den deixnei pia se emas)
             if (socket->peer_s->peer) {
                 socket->peer_s->peer->peer_s->peer = NULL;
             }
@@ -197,7 +197,7 @@ Fid_t sys_Accept(Fid_t lsock)
     //dhmiourgoume neo socket gia ton server
     Fid_t server_fid = sys_Socket(listener->port);
     if (server_fid == NOFILE) {
-        listener->refcount--;
+        listener->refcount--;//apotyxia, afhnoume thn anafora tou Accept
         return NOFILE;
     }
 
@@ -231,7 +231,7 @@ Fid_t sys_Accept(Fid_t lsock)
     request->admitted = 1;
     kernel_signal(&request->connected_cv);
 
-    listener->refcount--;
+    listener->refcount--;//to Accept teleiwse, afhnoume thn anafora tou
     return server_fid;
 }
 
@@ -254,7 +254,7 @@ int sys_Connect(Fid_t sock, port_t port, timeout_t timeout)
     //desmeush connection_request
     connection_request* cr = (connection_request*)xmalloc(sizeof(connection_request));
     if (cr == NULL) {
-        socket->refcount--;
+        socket->refcount--;//apotyxia, afhnoume thn anafora tou Connect
         return -1;
     }
 
@@ -275,12 +275,12 @@ int sys_Connect(Fid_t sock, port_t port, timeout_t timeout)
         //an apotyxei h den ginei accept, afairoume to request
         rlist_remove(&cr->queue_node);
         free(cr);
-        socket->refcount--;
+        socket->refcount--;//timeout, afhnoume thn anafora tou Connect
         return -1;
     }
 
     free(cr);
-    socket->refcount--;
+    socket->refcount--;//to Connect petyxe, afhnoume thn anafora tou
     return 0;
 }
 
