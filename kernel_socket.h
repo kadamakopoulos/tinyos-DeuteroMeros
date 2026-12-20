@@ -38,7 +38,9 @@ struct peer_socket {
     pipe_cb* write_pipe;    //pipe sto opoio grafoume
 };
 
-//connection request (apo Connect pros Accept)
+//to connection_request to ftiaxnei to Connect kai to pairnei to Accept:
+//admitted (an egine dekto), connected_cv (ekei perimenei to Connect),
+//queue_node (komvos sthn oura tou listener), peer (to socket tou client)
 struct connection_request {
     char admitted;          //1 otan ginei accept
     CondVar connected_cv;   //CV pou perimenei to Connect()
