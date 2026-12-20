@@ -227,7 +227,7 @@ Fid_t sys_Accept(Fid_t lsock)
     client->peer_s->write_pipe = write_to_server;
     client->type = SOCKET_PEER;
 
-    //MONO afou ola einai etoima, ksypname to Connect (to Connect kanei free to request)
+    //MONO afou ola einai etoima, ksypname to Connect(to Connect kanei free to request)
     request->admitted = 1;
     kernel_signal(&request->connected_cv);
 
@@ -263,10 +263,16 @@ int sys_Connect(Fid_t sock, port_t port, timeout_t timeout)
     rlnode_init(&cr->queue_node, cr);
     cr->peer = socket;
 
+    //to Connect bazei to request sthn oura tou listener kai kanei broadcast sto req_available
+    //gia na ksypnhsei to Accept
+    
     //prosthesh sthn oura tou listener
     rlist_push_back(&listener->listener_s->queue, &cr->queue_node);
     kernel_broadcast(&listener->listener_s->req_available);  //ksypnoume to Accept
-
+    
+    //timeout: perimenoume sto connected_cv to poly timeout. an liksei xwris na ginei admitted,
+    //bgazoume to request apo thn oura (rlist_remove), to kanoume free kai epistrefoume -1
+    
     //perimenoume na ginei accept (me timeout)
     kernel_timedwait(&cr->connected_cv, SCHED_PIPE, timeout);
 
@@ -284,6 +290,9 @@ int sys_Connect(Fid_t sock, port_t port, timeout_t timeout)
     return 0;
 }
 
+//ShutDown: READ -> pipe_reader_close sto read_pipe (o allos pairnei -1 an grapsei),
+//WRITE -> pipe_writer_close sto write_pipe (o allos pairnei EOF otan diavasei),
+//BOTH -> kai ta dyo. meta bazoume NULL ton deikth gia na mhn ksanakleisei sto Close
 int sys_ShutDown(Fid_t sock, shutdown_mode how)
 {
     FCB* fcb = get_fcb(sock);
