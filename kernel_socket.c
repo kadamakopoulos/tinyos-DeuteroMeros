@@ -58,6 +58,8 @@ int socket_close(void* socketcb_t)
         kernel_broadcast(&socket->listener_s->req_available);
     }
 
+    //refcount: 1 apo to FID (sys_Socket), +1 oso perimenei Accept/Connect, -1 otan teleiwsoun
+    //h sto Close. free mono otan ftasei 0, gia na mhn kanoume free socket pou xrhsimopoieitai akoma
     socket->refcount--;  //meiwsh tou reference counter
 
     //an yparxoun akoma anafores, apla epistrefoume 0
